@@ -28,13 +28,15 @@ class SensorCard extends StatelessWidget {
         gradient: LinearGradient(
           colors: isAlert
               ? const [Color(0xFF431215), Color(0xFF7F1D1D)]
-              : [const Color(0xFF0F1A2B), accentColor.withOpacity(0.18)],
+              : [const Color(0xFF0F1A2B), accentColor.withValues(alpha: 0.18)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: isAlert ? Colors.redAccent : accentColor.withOpacity(0.25),
+          color: isAlert
+              ? Colors.redAccent
+              : accentColor.withValues(alpha: 0.25),
         ),
       ),
       child: Column(
@@ -46,7 +48,7 @@ class SensorCard extends StatelessWidget {
                 height: 40,
                 width: 40,
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.08),
+                  color: Colors.white.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(icon, color: Colors.white70),

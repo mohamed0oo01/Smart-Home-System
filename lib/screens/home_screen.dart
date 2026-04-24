@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import '../models/control_state_model.dart';
 import '../models/sensor_model.dart';
 import '../services/api_service.dart';
+import '../services/history_storage_service.dart';
 import '../widgets/control_tile.dart';
 import '../widgets/sensor_card.dart';
+import 'analytics_screen.dart';
 import 'ip_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -83,6 +85,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final sensorData = await ApiService.getData();
     final controlState = syncControls ? await ApiService.getControl() : null;
+
+    if (sensorData != null) {
+      await HistoryStorageService.saveSensorData(sensorData);
+    }
 
     if (!mounted) {
       return;
@@ -259,6 +265,15 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: const Text('Smart Monitor'),
         actions: [
+          IconButton(
+            tooltip: 'Analytics',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AnalyticsScreen()),
+              );
+            },
+            icon: const Icon(Icons.insights_rounded),
+          ),
           PopupMenuButton<String>(
             onSelected: (value) {
               if (value == 'edit') {
@@ -509,7 +524,7 @@ class _HomeScreenState extends State<HomeScreen> {
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: border.withOpacity(0.4)),
+        border: Border.all(color: border.withValues(alpha: 0.4)),
       ),
       child: Row(
         children: [
@@ -539,7 +554,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.12),
+        color: Colors.white.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(18),
       ),
       child: Row(

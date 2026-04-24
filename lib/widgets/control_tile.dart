@@ -33,7 +33,7 @@ class ControlTile extends StatelessWidget {
           color: const Color(0xFF0F1A2B),
           borderRadius: BorderRadius.circular(22),
           border: Border.all(
-            color: value ? accentColor.withOpacity(0.35) : Colors.white10,
+            color: value ? accentColor.withValues(alpha: 0.35) : Colors.white10,
           ),
         ),
         child: Row(
@@ -42,7 +42,7 @@ class ControlTile extends StatelessWidget {
               height: 46,
               width: 46,
               decoration: BoxDecoration(
-                color: accentColor.withOpacity(value ? 0.2 : 0.1),
+                color: accentColor.withValues(alpha: value ? 0.2 : 0.1),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Icon(
