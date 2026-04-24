@@ -15,7 +15,7 @@ class SensorModel {
 
   bool get gasAlert => gas >= 200;
   bool get isAuto => mode.toUpperCase() == 'AUTO';
-  bool get isNight => ldr <= 0;
+  bool get isNight => ldr > 0;
   bool get lightDetected => !isNight;
   String get lightLabel => isNight ? 'Night' : 'Day';
   String get lightSubtitle =>
