@@ -29,6 +29,9 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _errorMessage;
   DateTime? _lastUpdated;
 
+  bool get _isAutoMode => _sensorData?.isAuto ?? _controls.isAuto;
+  String get _modeLabel => _isAutoMode ? 'AUTO' : 'MANUAL';
+
   @override
   void initState() {
     super.initState();
@@ -130,8 +133,48 @@ class _HomeScreenState extends State<HomeScreen> {
     ).pushReplacement(MaterialPageRoute(builder: (_) => const IpScreen()));
   }
 
+  Future<void> _updateMode(bool isAuto) async {
+    if (_busyControls.contains('mode')) {
+      return;
+    }
+
+    final nextMode = isAuto ? 'AUTO' : 'MANUAL';
+    final previousControls = _controls;
+    final previousSensor = _sensorData;
+
+    setState(() {
+      _busyControls.add('mode');
+      _controls = _controls.copyWith(mode: nextMode);
+      _sensorData = _sensorData?.copyWith(mode: nextMode);
+    });
+
+    final success = await ApiService.sendControl(
+      mode: isAuto ? 'auto' : 'manual',
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _busyControls.remove('mode');
+      if (!success) {
+        _controls = previousControls;
+        _sensorData = previousSensor;
+      }
+    });
+
+    if (!success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Mode change failed. The device may be offline.'),
+        ),
+      );
+    }
+  }
+
   Future<void> _updateControl(String key, bool value) async {
-    if (_busyControls.contains(key)) {
+    if (_isAutoMode || _busyControls.contains(key)) {
       return;
     }
 
@@ -198,6 +241,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final minute = _lastUpdated!.minute.toString().padLeft(2, '0');
     final second = _lastUpdated!.second.toString().padLeft(2, '0');
     return 'Updated at $hour:$minute:$second';
+  }
+
+  String _statusText(bool value, String label) {
+    if (_isAutoMode) {
+      return '$label is controlled by ESP in AUTO';
+    }
+
+    return value ? '$label is ON' : '$label is OFF';
   }
 
   @override
@@ -278,14 +329,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         title: 'Light (LDR)',
                         value: _sensorData == null
                             ? '--'
-                            : '${_sensorData!.ldr}',
+                            : _sensorData!.lightLabel,
                         unit: '',
-                        icon: Icons.wb_sunny_rounded,
+                        icon: _sensorData?.isNight ?? false
+                            ? Icons.nightlight_round
+                            : Icons.wb_sunny_rounded,
                         subtitle: _sensorData == null
                             ? 'No reading yet'
-                            : _sensorData!.lightDetected
-                            ? 'Light detected'
-                            : 'Dark environment',
+                            : _sensorData!.lightSubtitle,
                         accentColor: const Color(0xFFFACC15),
                       ),
                       SensorCard(
@@ -307,7 +358,28 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 18),
                   Text(
-                    'Manual Controls',
+                    'Mode Control',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ControlTile(
+                    title: 'Auto Mode',
+                    subtitle: _isAutoMode
+                        ? 'ESP controls fan, buzzer, and LED automatically'
+                        : 'Manual mode lets Flutter control the outputs',
+                    icon: _isAutoMode
+                        ? Icons.auto_awesome_rounded
+                        : Icons.tune_rounded,
+                    value: _isAutoMode,
+                    isBusy: _busyControls.contains('mode'),
+                    accentColor: const Color(0xFF34D399),
+                    onChanged: _updateMode,
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    'Device Controls',
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -315,32 +387,31 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 12),
                   ControlTile(
                     title: 'LED',
-                    subtitle: _controls.led
-                        ? 'Lighting is ON'
-                        : 'Lighting is OFF',
+                    subtitle: _statusText(_controls.led, 'Lighting'),
                     icon: Icons.lightbulb_rounded,
                     value: _controls.led,
                     isBusy: _busyControls.contains('led'),
+                    enabled: !_isAutoMode,
                     accentColor: const Color(0xFFFACC15),
                     onChanged: (value) => _updateControl('led', value),
                   ),
                   ControlTile(
                     title: 'Fan',
-                    subtitle: _controls.fan
-                        ? 'Cooling is ON'
-                        : 'Cooling is OFF',
+                    subtitle: _statusText(_controls.fan, 'Cooling'),
                     icon: Icons.toys_rounded,
                     value: _controls.fan,
                     isBusy: _busyControls.contains('fan'),
+                    enabled: !_isAutoMode,
                     accentColor: const Color(0xFF38BDF8),
                     onChanged: (value) => _updateControl('fan', value),
                   ),
                   ControlTile(
                     title: 'Buzzer',
-                    subtitle: _controls.buzzer ? 'Alarm is ON' : 'Alarm is OFF',
+                    subtitle: _statusText(_controls.buzzer, 'Alarm'),
                     icon: Icons.notifications_active_rounded,
                     value: _controls.buzzer,
                     isBusy: _busyControls.contains('buzzer'),
+                    enabled: !_isAutoMode,
                     accentColor: const Color(0xFFFB7185),
                     onChanged: (value) => _updateControl('buzzer', value),
                   ),
@@ -391,6 +462,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     : 'Connection issue',
               ),
               _buildInfoChip(
+                icon: Icons.memory_rounded,
+                label: 'Mode: $_modeLabel',
+              ),
+              _buildInfoChip(
                 icon: Icons.sync_rounded,
                 label: 'Polling every 2 seconds',
               ),
@@ -423,9 +498,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final title = hasError
         ? _errorMessage!
+        : _isAutoMode
+        ? 'AUTO mode active. ESP now handles the temperature, gas, and light rules.'
         : gasAlert
         ? 'Gas leakage detected. Alarm attention is recommended.'
-        : 'System looks stable. Pull down any time to refresh manually.';
+        : 'Manual mode active. Flutter controls the outputs directly.';
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -439,6 +516,8 @@ class _HomeScreenState extends State<HomeScreen> {
           Icon(
             hasError
                 ? Icons.portable_wifi_off_rounded
+                : _isAutoMode
+                ? Icons.auto_awesome_rounded
                 : gasAlert
                 ? Icons.warning_rounded
                 : Icons.verified_rounded,

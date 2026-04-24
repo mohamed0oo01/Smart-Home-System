@@ -62,13 +62,21 @@ class ApiService {
     return ControlStateModel.fromJson(json);
   }
 
-  static Future<bool> sendControl({int? led, int? fan, int? buzzer}) async {
+  static Future<bool> sendControl({
+    String? mode,
+    int? led,
+    int? fan,
+    int? buzzer,
+  }) async {
     final baseUrl = await getBaseUrl();
     if (baseUrl == null) {
       return false;
     }
 
     final params = <String, String>{};
+    if (mode != null && mode.isNotEmpty) {
+      params['mode'] = mode;
+    }
     if (led != null) {
       params['led'] = '$led';
     }
